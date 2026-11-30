@@ -1,0 +1,15 @@
+{
+  "features": [
+    "max_temp",
+    "min_hum_x_power"
+  ],
+  "dists": {
+    "max_temp": "kde",
+    "min_hum_x_power": "kde"
+  },
+  "prior": "empirical",
+  "eps": 1e-06,
+  "bw_scale": 1.0,
+  "alpha": 1.0,
+  "threshold": 0.438
+}

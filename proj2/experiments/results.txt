@@ -1,0 +1,105 @@
+training.csv: 365 days (40 outliers); stratified 5-fold CV x 3 repeats; testing.csv is NOT used until step 5
+
+==============================================================================
+STEP 1  distribution family of P(x|C) for every candidate feature
+==============================================================================
+Held-out mean log-likelihood of P(x|C) (true class, higher = better):
+feature                     gauss       kde       cat  chosen
+avg_temp                   -3.549    -3.502         -  kde
+max_temp                   -3.540    -3.497         -  kde
+min_temp                   -3.595    -3.544         -  kde
+avg_hum                    -3.976    -3.976         -  gauss
+max_hum                    -3.961    -3.837         -  kde
+min_hum                    -4.129    -4.080         -  kde
+power                      -5.390    -5.355         -  kde
+log_power                  -0.022    -0.015         -  gauss
+min_hum_x_power            -9.856    -9.696         -  kde
+temp_range                 -2.470    -2.475         -  gauss
+hum_range                  -3.984    -3.977         -  gauss
+month                      -2.538         -    -2.361  cat
+
+==============================================================================
+STEP 2  feature selection (exhaustive search over 4095 subsets)
+==============================================================================
+feature pairs with |corr| > 0.9 inside a class: avg_temp~max_temp; avg_temp~min_temp; log_power~power; max_temp~min_temp
+[Gaussian] 4095 subsets searched; best CV F1 0.866 (avg_temp + max_temp + max_hum + log_power + temp_range + month); standard error 0.019; 81 within 1 SE, 18 of them without correlated pairs
+[Gaussian] top 8 by CV F1:
+      F1 0.866  P 0.867  R 0.875  tau 0.971  avg_temp + max_temp + max_hum + log_power + temp_range + month
+      F1 0.866  P 0.867  R 0.875  tau 0.986  avg_temp + max_temp + min_temp + max_hum + log_power + temp_range + hum_range
+      F1 0.865  P 0.872  R 0.867  tau 0.998  avg_temp + max_temp + min_temp + max_hum + log_power + temp_range + month
+      F1 0.864  P 0.871  R 0.867  tau 0.982  avg_temp + max_temp + min_temp + max_hum + log_power + temp_range
+      F1 0.863  P 0.861  R 0.875  tau 0.731  max_temp + avg_hum + log_power + temp_range + month
+      F1 0.863  P 0.878  R 0.858  tau 0.982  avg_temp + max_temp + min_temp + avg_hum + log_power + temp_range
+      F1 0.863  P 0.861  R 0.875  tau 0.977  max_temp + min_temp + max_hum + log_power + temp_range + month
+      F1 0.863  P 0.862  R 0.875  tau 0.977  avg_temp + max_temp + avg_hum + log_power + temp_range + hum_range + month
+[Gaussian] simplest eligible:
+      F1 0.852  P 0.841  R 0.875  tau 0.818  max_temp + temp_range + month
+      F1 0.848  P 0.864  R 0.842  tau 0.852  max_temp + hum_range + month
+      F1 0.859  P 0.911  R 0.825  tau 0.881  max_temp + log_power + temp_range + month
+      F1 0.850  P 0.835  R 0.875  tau 0.731  max_temp + min_hum + log_power + month
+      F1 0.847  P 0.841  R 0.867  tau 0.818  max_temp + temp_range + hum_range + month
+[per-feature dists] 4095 subsets searched; best CV F1 0.871 (max_temp + min_temp + avg_hum + min_hum + power + min_hum_x_power + temp_range + hum_range); standard error 0.015; 79 within 1 SE, 24 of them without correlated pairs
+[per-feature dists] top 8 by CV F1:
+      F1 0.871  P 0.853  R 0.900  tau 0.852  max_temp + min_temp + avg_hum + min_hum + power + min_hum_x_power + temp_range + hum_range
+      F1 0.869  P 0.860  R 0.892  tau 0.881  avg_temp + max_temp + avg_hum + min_hum + power + min_hum_x_power + temp_range + hum_range
+      F1 0.867  P 0.870  R 0.875  tau 0.977  max_temp + min_temp + avg_hum + min_hum + log_power + min_hum_x_power + temp_range + month
+      F1 0.865  P 0.890  R 0.858  tau 0.852  max_temp + max_hum + log_power + min_hum_x_power + temp_range + month
+      F1 0.865  P 0.889  R 0.858  tau 0.977  avg_temp + max_temp + avg_hum + log_power + min_hum_x_power + temp_range + month
+      F1 0.865  P 0.854  R 0.892  tau 0.881  avg_temp + max_temp + avg_hum + min_hum + log_power + min_hum_x_power + temp_range + hum_range
+      F1 0.864  P 0.880  R 0.858  tau 0.982  avg_temp + max_temp + avg_hum + power + min_hum_x_power + temp_range + month
+      F1 0.864  P 0.840  R 0.900  tau 0.881  max_temp + min_temp + avg_hum + max_hum + min_hum + power + min_hum_x_power + temp_range + hum_range
+[per-feature dists] simplest eligible:
+      F1 0.861  P 0.873  R 0.867  tau 0.438  max_temp + min_hum_x_power
+      F1 0.863  P 0.868  R 0.875  tau 0.881  max_temp + min_hum_x_power + month
+      F1 0.861  P 0.821  R 0.917  tau 0.378  max_temp + min_hum_x_power + temp_range
+      F1 0.862  P 0.857  R 0.875  tau 0.881  max_temp + min_hum_x_power + temp_range + month
+      F1 0.861  P 0.799  R 0.950  tau 0.321  max_temp + min_hum + log_power + min_hum_x_power + temp_range
+
+==============================================================================
+STEP 3  model selection: Gaussian vs. per-feature distributions
+==============================================================================
+gauss  CV F1 0.852  tau 0.818  features max_temp + temp_range + month
+auto   CV F1 0.861  tau 0.438  features max_temp + min_hum_x_power
+chosen model family: gauss (per-feature distributions must beat the Gaussian model by more than one standard error)
+
+==============================================================================
+STEP 4  hyperparameter tuning (CV on train only)
+==============================================================================
+selected so far: {'features': ['max_temp', 'temp_range', 'month'], 'dists': {'max_temp': 'gauss', 'temp_range': 'gauss', 'month': 'cat'}, 'prior': 'empirical', 'eps': 0.001, 'bw_scale': 1.0, 'alpha': 1.0}
+  eps     =1e-06   best-tau 0.777  P 0.834  R 0.875  F1 0.849
+  eps     =1e-05   best-tau 0.777  P 0.834  R 0.875  F1 0.849
+  eps     =0.0001  best-tau 0.777  P 0.834  R 0.875  F1 0.849
+  eps     =0.001   best-tau 0.777  P 0.834  R 0.875  F1 0.849
+  eps     =0.01    best-tau 0.818  P 0.834  R 0.875  F1 0.849
+  eps     =0.1     best-tau 0.777  P 0.770  R 0.875  F1 0.813
+  eps     =0.3     best-tau 0.679  P 0.739  R 0.875  F1 0.793
+  eps     =1       best-tau 0.562  P 0.695  R 0.875  F1 0.766
+  eps     =3       best-tau 0.438  P 0.591  R 0.875  F1 0.699
+  -> eps = 0.001
+  alpha   =0.1     best-tau 0.852  P 0.841  R 0.875  F1 0.852
+  alpha   =0.5     best-tau 0.818  P 0.834  R 0.875  F1 0.849
+  alpha   =1       best-tau 0.777  P 0.834  R 0.875  F1 0.849
+  alpha   =2       best-tau 0.777  P 0.841  R 0.875  F1 0.852
+  alpha   =5       best-tau 0.679  P 0.841  R 0.875  F1 0.852
+  -> alpha = 0.1
+  threshold: best tau 0.852 (CV P 0.841 R 0.875 F1 0.852); at tau = 0.5: F1 0.799
+  prior=empirical at tau 0.852: F1 0.852 | with its own best tau: F1 0.852
+  prior=uniform   at tau 0.852: F1 0.787 | with its own best tau: F1 0.852
+
+reference feature sets (distributions as chosen above, own best tau, CV on train):
+  power only                                           tau 0.223  P 0.49 R 0.50 F1 0.486
+  max_temp only                                        tau 0.321  P 0.69 R 0.94 F1 0.795
+  month only (date)                                    tau 0.182  P 0.58 R 0.88 F1 0.691
+  max_temp + power                                     tau 0.269  P 0.74 R 0.84 F1 0.777
+  max_temp + max_hum + power                           tau 0.223  P 0.68 R 0.92 F1 0.775
+  3 temperatures                                       tau 0.977  P 0.79 R 0.82 F1 0.802
+  all 7 raw columns                                    tau 0.982  P 0.79 R 0.80 F1 0.791
+  earlier hand-picked: max_temp + min_hum + log_power  tau 0.269  P 0.77 R 0.93 F1 0.838
+  AUTO: max_temp + temp_range + month                  tau 0.852  P 0.84 R 0.88 F1 0.852
+
+==============================================================================
+STEP 5  final model, trained on all of training.csv, evaluated once on testing.csv
+==============================================================================
+config: {"features": ["max_temp", "temp_range", "month"], "dists": {"max_temp": "gauss", "temp_range": "gauss", "month": "cat"}, "prior": "empirical", "eps": 0.001, "bw_scale": 1.0, "alpha": 0.1, "threshold": 0.852}
+train (resubstitution) acc 0.967  P 0.833  R 0.875  F1 0.854   TP=35 FP=7 FN=5
+TEST                   acc 0.945  P 0.909  R 0.638  F1 0.750   TP=30 FP=3 FN=17

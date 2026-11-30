@@ -1,0 +1,17 @@
+{
+  "features": [
+    "max_temp",
+    "temp_range",
+    "month"
+  ],
+  "dists": {
+    "max_temp": "gauss",
+    "temp_range": "gauss",
+    "month": "cat"
+  },
+  "prior": "empirical",
+  "eps": 0.001,
+  "bw_scale": 1.0,
+  "alpha": 0.1,
+  "threshold": 0.852
+}

@@ -8,6 +8,8 @@ python bayes.py -t training.csv -u testing.csv                # 최종 모델 (D
 
 cd proj2
 python experiments/compare_sets.py                            # 세트 비교, 튜닝, 최종 평가 (numpy, matplotlib 필요, 약 1분)
+python experiments/auto_select.py                             # 설계 과정 전체 자동화 (가산점, 수 분)
+python experiments/auto_select.py --exclude month --tag no_month   # 후보에서 month를 뺀 변형
 ```
 
 `compare_sets.py`의 결과 로그는 `experiments/results_sets.txt`, 최종 설정은 `experiments/sets_best_config.json`, 그림은 `experiments/figures/sets/`에 저장된다. 이 설정이 `bayes.py`의 `DEFAULT_CONFIG`와 같다.
@@ -108,3 +110,33 @@ test 혼동행렬 (이상치 47일, 정상 318일):
 - **교차검증은 같은 해 안에서만 나눈다.** 해마다 달라지는 패턴(예: 월별 이상치 분포)을 외우는 feature는 같은 해 안의 검증으로는 잘 드러나지 않는다. 데이터가 2개 연도뿐이라 연도 단위 검증은 하지 못했다.
 - **임계값 τ는 CV F1을 기준으로 골랐다.** 용도에 따라 놓치는 것이 더 나쁘면 recall을 우선해 τ를 더 낮출 수 있다.
 - 불쾌지수(세트 6)는 최고기온과 최저습도가 같은 오후에 나온다고 가정한 값이다. 데이터에 시간 정보가 없어 확인할 수 없다.
+
+## 6. 자동화 파이프라인 (가산점, `experiments/auto_select.py`)
+
+사람이 하던 "분포 선택 → feature 선택 → 튜닝"을, 후보를 만들고 **교차검증 점수로 비교해 규칙으로 고르는** 코드로 바꾼 것이다. 모든 과정은 training.csv만 쓰고, test는 마지막에 한 번 본다.
+
+| 단계 | 비교 대상 | 점수 / 규칙 |
+|---|---|---|
+| 1. 분포 선택 | feature마다 정규 / KDE / 범주형 | 떼어 둔 날의 로그우도(held-out log-likelihood). 정규와 0.02 nat 이내면 더 단순한 정규 |
+| 2. Feature 선택 | 후보 12개(원 컬럼 7, `log_power`, `min_hum×power`, 일교차, 습도 범위, 월)의 **모든 부분집합 4095개** | CV F1(임계값 함께 탐색). 최고점의 1 표준오차 이내를 동점으로 보고, 그중 클래스 안 상관 \|r\| > 0.9인 쌍이 없는 조합, 그다음 feature가 가장 적은 조합 |
+| 3. 모델 선택 | "정규분포만" vs "feature별 분포" | CV F1. 후자가 1 표준오차 넘게 좋을 때만 채택 |
+| 4. 튜닝 | ε, KDE 폭, Laplace α, 임계값 τ | CV F1 |
+| 5. 보고 | 전체 train으로 학습 | test를 한 번 평가 |
+
+- **빠르게 비교하는 요령**: Naïve Bayes의 로그 사후확률 비는 prior 항 + feature별 로그우도비의 **합**이다. feature별 로그우도비를 fold마다 한 번만 계산해 두고, 부분집합은 더하기만 한다.
+- 자격 있는 조합이 없으면(1 표준오차 이내가 모두 상관 높은 쌍을 포함) 독립 조건을 만족하는 조합 중 CV F1이 가장 높은 것을 고른다.
+
+### 결과 (`experiments/results.txt`, `results_no_month.txt`, 설정은 `auto_config*.json`)
+
+| 실행 | 자동 선택된 모델 | CV F1 | test accuracy | test precision | test recall | test F1 |
+|---|---|---|---|---|---|---|
+| 전체 후보 | max_temp + temp_range + month(범주형), τ=0.85 | 0.85 | 94.5% | 90.9% | 63.8% | **0.75** |
+| month 제외 | max_temp + min_hum×power, 둘 다 KDE, τ=0.44 | 0.86 | 98.1% | 93.5% | 91.5% | **0.93** |
+
+(실행: `python bayes.py -t training.csv -u testing.csv -c ../experiments/auto_config.json` 또는 `auto_config_no_month.json`)
+
+- **전체 후보 실행은 실패했다.** 자동 선택이 `month`를 골랐는데, 이것은 2021년에 이상치가 몇 월에 몰렸는지를 외운 것이다 (2021: 7월 49%, 6월 7.5%, 9월 5%). 2022년에는 6월 4개, 9월 5개로 더 퍼져 있어서 놓친 이상치 17개 중 7개가 6월·9월이었다. 같은 해 안의 교차검증으로는 이 문제를 잡을 수 없다.
+- **month 제외 실행은 test 점수를 본 뒤에 만든 변형이다.** 달력은 해마다 바뀌는 정보를 외운다는 도메인 이유가 있지만, 전체 후보 실행의 test 점수를 본 것이 결정에 영향을 줬으므로 완전히 눈을 가린 결과가 아니다. 정확한 서술은 "전체 후보 자동 선택은 test 0.75였고, 원인을 분석해 month를 제외하니 0.93이었다"이다.
+- **제출 모델(세트 3)은 이 자동 선택 결과가 아니다.** 도메인 근거로 정한 세트를 같은 방식으로 비교해 고른 것이다.
+- **CV 점수는 낙관적이다.** 4095개 조합에서 최고점을 고르므로 선택된 조합의 CV F1이 실제보다 높게 나온다. 파이프라인 전체를 감싸는 nested CV는 하지 않았다.
+- 그림: `experiments/figures/`(전체 후보), `experiments/figures/no_month/`(month 제외). 각각 임계값·ε·(α 또는 KDE 폭) 튜닝과 `featureset_comparison.png`(세트별 CV F1).

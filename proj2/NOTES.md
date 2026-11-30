@@ -93,7 +93,7 @@
 
 ### 4-6. 가산점 +1 (특징·모델 자동 선택)
 
-- [ ] 특징이나 모델을 자동으로 고르는 방법을 만든다 (예: 특징 조합을 모두 시험해 가장 좋은 조합 선택, 하나씩 더해 가는 전진 선택)
+- [x] 특징이나 모델을 자동으로 고르는 방법을 만든다 → `experiments/auto_select.py` (모든 부분집합 탐색 + 교차검증 + 1 표준오차 규칙), 설명과 결과는 [RESULTS.md](RESULTS.md) 6장
 - 권장: 고를 때 testing 데이터를 쓰지 않고, training 안에서 검증용 데이터를 따로 떼어 고른다
 
 ### 4-7. 마무리 (평가 12/7)
@@ -115,3 +115,4 @@
 | 2026-11-30 | Chaos-fusion | 설계 정리 문서 `DESIGN.md` 추가 (주어진 조건 / 정할 조건 / Probabilities 설명 / 진행 순서) |
 | 2026-11-30 | seoulmint | 평가할 특징 세트와 확률분포 결정 → `FEATURE_SETS.md`. 분석 스크립트(`analysis/`)와 그래프(`figures/`) 추가. 3장에 seoulmint 담당 기입 |
 | 2026-11-30 | Chaos-fusion | `bayes.py`에 `training`/`predict` 구현(label별 정규분포, 로그 확률), 불쾌지수 특징 추가, 세트 11개 교차검증 비교·튜닝 스크립트(`experiments/compare_sets.py`)와 그래프, 결과 문서 `RESULTS.md`. 최종 모델은 세트 3, test F1 0.83 |
+| 2026-11-30 | Chaos-fusion | 자동화 파이프라인 `experiments/auto_select.py`(분포·feature·모델 선택, 튜닝)와 결과·그래프 추가. 전체 후보 자동 선택은 month를 외워 test F1 0.75, month 제외 시 0.93 (RESULTS.md 6장) |
