@@ -99,7 +99,7 @@
 ### 4-7. 마무리 (평가 12/7)
 
 - [x] 결과 문서 정리: 특징 조합과 이유, 확률 계산 방법, 튜닝 그래프, 결과표 → [RESULTS.md](RESULTS.md)
-- [ ] GitHub에서 새로 clone해서 처음부터 실행되는지 확인 (구현: GitHub에서 동작해야 점수)
+- [x] GitHub에서 새로 clone해서 처음부터 실행되는지 확인 (11/30, `bayes.py`와 `experiments/compare_sets.py` 모두 정상, 결과 동일)
 - [ ] 역할 분담 표 최종 정리
 
 ## 5. 합의 사항
