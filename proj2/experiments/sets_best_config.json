@@ -1,0 +1,11 @@
+{
+  "eps": 0.001,
+  "alpha": 1.0,
+  "prior": "empirical",
+  "features": [
+    "max_temp",
+    "min_hum",
+    "log_power"
+  ],
+  "threshold": 0.269
+}
