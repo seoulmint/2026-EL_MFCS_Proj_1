@@ -201,6 +201,29 @@ def report(predictions, answers):
     logging.info("precision: {}%".format(precision))
     logging.info("recall: {}%".format(recall))
 
+def report_confusion(predictions, answers):
+    """Print the confusion matrix and the exact (unrounded) scores.
+
+    Added next to the original report(): report() rounds to two decimals and is left unchanged.
+    Labels are ASCII on purpose so that the output works in any terminal.
+    """
+    tp = sum(1 for p, a in zip(predictions, answers) if p == 1 and a == 1)
+    fn = sum(1 for p, a in zip(predictions, answers) if p == 0 and a == 1)
+    fp = sum(1 for p, a in zip(predictions, answers) if p == 1 and a == 0)
+    tn = sum(1 for p, a in zip(predictions, answers) if p == 0 and a == 0)
+
+    accuracy = (tp + tn) / len(answers)
+    precision = tp / (tp + fp) if tp + fp else 0.0
+    recall = tp / (tp + fn) if tp + fn else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if precision + recall else 0.0
+
+    logging.info("confusion matrix (rows: actual, columns: predicted)")
+    logging.info("                  pred outlier   pred normal")
+    logging.info("actual outlier    {:>12d}   {:>11d}".format(tp, fn))
+    logging.info("actual normal     {:>12d}   {:>11d}".format(fp, tn))
+    logging.info("accuracy {:.1f}%  precision {:.1f}%  recall {:.1f}%  F1 {:.2f}".format(
+        accuracy * 100, precision * 100, recall * 100, f1))
+
 def load_raw_data(fname):
     instances = []
     labels = []
@@ -241,6 +264,7 @@ def run(train_file, test_file, config=None):
     
     # report
     report(predictions, labels)
+    report_confusion(predictions, labels)
 
 def command_line_args():
     parser = argparse.ArgumentParser()
