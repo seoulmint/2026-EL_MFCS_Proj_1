@@ -1,0 +1,17 @@
+{
+  "features": [
+    "max_temp",
+    "min_hum",
+    "log_power"
+  ],
+  "dists": {
+    "max_temp": "gauss",
+    "min_hum": "gauss",
+    "log_power": "gauss"
+  },
+  "prior": "empirical",
+  "eps": 0.001,
+  "bw_scale": 1.0,
+  "alpha": 1.0,
+  "threshold": 0.269
+}

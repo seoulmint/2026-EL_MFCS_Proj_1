@@ -1,0 +1,124 @@
+AUTOMATIC MODEL CONSTRUCTION from the 7 raw columns (nothing hand-made)
+  data   : training.csv, 365 days (40 outliers); stratified 5-fold CV x 3 repeats = 15 scorings
+  the 4 steps:
+    STEP 1  distribution of each raw column   (11 candidate types, 7-10 apply per column, held-out log-loss)
+    STEP 2  best feature subset               (all 127 subsets, CV F1, 1-SE + independence + fewest features)
+    STEP 3  optimize eps and threshold tau    (maximize CV F1)
+    STEP 4  final model                       (train on all training data, test ONCE on testing.csv)
+  testing.csv is not touched until STEP 4.
+
+==============================================================================
+STEP 1  distribution of each raw column  (11 candidate types, 7-10 apply per column; held-out log-loss, normal is the default)
+==============================================================================
+rule: a candidate must beat 'normal' by >= 0.01 log-loss AND by >= 2 standard errors to pass;
+      among the passing ones within 0.005 of the best, the simplest wins; if none passes: normal.
+log-loss = average of -log P(true label | x) on held-out days (lower is better).
+(this step can take up to a minute)
+
+[avg_temp]  7 candidates compared; normal log-loss = 0.1342
+      mixture-2    log-loss 0.1257   vs normal -0.0084 (SE 0.0024)   below the bar
+      yeo-johnson  log-loss 0.1287   vs normal -0.0055 (SE 0.0007)   below the bar
+      KDE          log-loss 0.1332   vs normal -0.0010 (SE 0.0016)   below the bar
+      laplace      log-loss 0.1389   vs normal +0.0047 (SE 0.0007)   below the bar
+      -> picked: normal  (nothing passed, normal stays)
+[max_temp]  8 candidates compared; normal log-loss = 0.1175
+      yeo-johnson  log-loss 0.1079   vs normal -0.0096 (SE 0.0007)   below the bar
+      mixture-2    log-loss 0.1088   vs normal -0.0087 (SE 0.0022)   below the bar
+      KDE          log-loss 0.1154   vs normal -0.0020 (SE 0.0013)   below the bar
+      laplace      log-loss 0.1279   vs normal +0.0105 (SE 0.0008)   below the bar
+      -> picked: normal  (nothing passed, normal stays)
+[min_temp]  8 candidates compared; normal log-loss = 0.1679
+      yeo-johnson  log-loss 0.1576   vs normal -0.0103 (SE 0.0014)   PASS
+      mixture-2    log-loss 0.1648   vs normal -0.0031 (SE 0.0045)   below the bar
+      KDE          log-loss 0.1648   vs normal -0.0031 (SE 0.0019)   below the bar
+      laplace      log-loss 0.1691   vs normal +0.0012 (SE 0.0015)   below the bar
+      -> picked: yeo-johnson
+[avg_hum]  10 candidates compared; normal log-loss = 0.3067
+      beta         log-loss 0.3069   vs normal +0.0001 (SE 0.0006)   below the bar
+      gamma        log-loss 0.3075   vs normal +0.0008 (SE 0.0004)   below the bar
+      KDE          log-loss 0.3082   vs normal +0.0015 (SE 0.0012)   below the bar
+      log-normal   log-loss 0.3084   vs normal +0.0017 (SE 0.0006)   below the bar
+      -> picked: normal  (nothing passed, normal stays)
+[max_hum]  10 candidates compared; normal log-loss = 0.3288
+      beta         log-loss 0.3190   vs normal -0.0097 (SE 0.0012)   below the bar
+      KDE          log-loss 0.3236   vs normal -0.0051 (SE 0.0022)   below the bar
+      yeo-johnson  log-loss 0.3247   vs normal -0.0040 (SE 0.0017)   below the bar
+      mixture-2    log-loss 0.3304   vs normal +0.0017 (SE 0.0026)   below the bar
+      -> picked: normal  (nothing passed, normal stays)
+[min_hum]  10 candidates compared; normal log-loss = 0.2947
+      gamma        log-loss 0.2932   vs normal -0.0015 (SE 0.0005)   below the bar
+      log-normal   log-loss 0.2933   vs normal -0.0014 (SE 0.0008)   below the bar
+      beta         log-loss 0.2938   vs normal -0.0010 (SE 0.0002)   below the bar
+      KDE          log-loss 0.2941   vs normal -0.0006 (SE 0.0008)   below the bar
+      -> picked: normal  (nothing passed, normal stays)
+[power]  9 candidates compared; normal log-loss = 0.2830
+      mixture-2    log-loss 0.2592   vs normal -0.0238 (SE 0.0041)   PASS
+      yeo-johnson  log-loss 0.2594   vs normal -0.0235 (SE 0.0040)   PASS
+      KDE          log-loss 0.2607   vs normal -0.0223 (SE 0.0043)   PASS
+      log-normal   log-loss 0.2622   vs normal -0.0208 (SE 0.0035)   PASS
+      -> picked: log-normal
+
+what bayes.py can model:
+  avg_temp  picked normal      -> model feature avg_temp  (gauss)
+  max_temp  picked normal      -> model feature max_temp  (gauss)
+  min_temp  picked yeo-johnson -> model feature min_temp  (gauss)   NOTE: 'yeo-johnson' is not implemented in bayes.py -> normal is used
+  avg_hum   picked normal      -> model feature avg_hum   (gauss)
+  max_hum   picked normal      -> model feature max_hum   (gauss)
+  min_hum   picked normal      -> model feature min_hum   (gauss)
+  power     picked log-normal  -> model feature log_power (gauss)   NOTE: log-normal = normal distribution on log(power)
+
+==============================================================================
+STEP 2  best feature subset of 127  (CV F1 of every subset, 1-SE tie, independence, fewest features)
+==============================================================================
+score of one subset: for every threshold tau the F1 is averaged over the 15 scorings; the best tau counts.
+rule: 1) subsets within 1 standard error of the best are tied  2) drop tied subsets with a correlated pair
+      3) take the one with the FEWEST features (same count: the higher F1)
+
+[127 subsets] pairs with |correlation| > 0.9 inside a class (they count the same evidence twice, so they are not used together):
+      avg_temp ~ max_temp; avg_temp ~ min_temp; max_temp ~ min_temp
+[127 subsets] 127 subsets searched; best CV F1 0.846 (avg_temp + max_temp + min_temp + min_hum + log_power); standard error 0.023; 18 within 1 SE, 2 of them without correlated pairs
+[127 subsets] top 8 by CV F1:
+      F1 0.846  P 0.842  R 0.858  tau 0.971  avg_temp + max_temp + min_temp + min_hum + log_power
+      F1 0.843  P 0.878  R 0.825  tau 0.881  max_temp + min_temp + log_power
+      F1 0.842  P 0.851  R 0.850  tau 0.818  avg_temp + max_temp + log_power
+      F1 0.842  P 0.839  R 0.858  tau 0.818  max_temp + min_temp + min_hum + log_power
+      F1 0.840  P 0.833  R 0.858  tau 0.777  avg_temp + max_temp + min_hum + log_power
+      F1 0.840  P 0.832  R 0.858  tau 0.963  avg_temp + max_temp + min_temp + avg_hum + log_power
+      F1 0.839  P 0.775  R 0.925  tau 0.731  max_temp + min_temp + min_hum
+      F1 0.839  P 0.837  R 0.850  tau 0.977  avg_temp + max_temp + min_temp + log_power
+[127 subsets] simplest eligible:
+      F1 0.838  P 0.767  R 0.933  tau 0.269  max_temp + min_hum + log_power
+      F1 0.830  P 0.721  R 0.992  tau 0.223  max_temp + avg_hum + log_power
+
+==============================================================================
+STEP 3  optimize eps and the threshold tau of the chosen model  (maximize CV F1)
+==============================================================================
+chosen so far: max_temp + min_hum + log_power
+eps = variance smoothing; the best tau is re-searched for every eps value.
+
+  eps     =1e-06   best-tau 0.269  P 0.767  R 0.933  F1 0.838
+  eps     =1e-05   best-tau 0.269  P 0.767  R 0.933  F1 0.838
+  eps     =0.0001  best-tau 0.269  P 0.767  R 0.933  F1 0.838
+  eps     =0.001   best-tau 0.269  P 0.767  R 0.933  F1 0.838
+  eps     =0.01    best-tau 0.269  P 0.752  R 0.942  F1 0.831
+  eps     =0.1     best-tau 0.321  P 0.741  R 0.908  F1 0.810
+  eps     =0.3     best-tau 0.378  P 0.816  R 0.775  F1 0.782
+  eps     =1       best-tau 0.223  P 0.634  R 0.783  F1 0.691
+  eps     =3       best-tau 0.148  P 0.542  R 0.842  F1 0.651
+  -> eps = 0.001   (the default is kept unless another value is better by more than 0.002)
+  threshold: best tau 0.269 (CV P 0.767 R 0.933 F1 0.838); at the default tau = 0.5 the F1 is only 0.788
+
+==============================================================================
+STEP 4  train on all of training.csv, evaluate ONCE on testing.csv
+==============================================================================
+config: {"features": ["max_temp", "min_hum", "log_power"], "dists": {"max_temp": "gauss", "min_hum": "gauss", "log_power": "gauss"}, "prior": "empirical", "eps": 0.001, "bw_scale": 1.0, "alpha": 1.0, "threshold": 0.269}
+train (resubstitution)             acc 0.962  P 0.760  R 0.950  F1 0.844   TP=38 FP=12 FN=2 TN=313
+TEST (2022, first and only look)   acc 0.956  P 0.844  R 0.809  F1 0.826   TP=38 FP=7 FN=9 TN=311
+
+==============================================================================
+SUMMARY OF THE PROCESS
+==============================================================================
+STEP 1 distributions : avg_temp=gauss, max_temp=gauss, min_temp=gauss, avg_hum=gauss, max_hum=gauss, min_hum=gauss, log_power=gauss
+STEP 2 feature subset: 127 compared -> max_temp + min_hum + log_power
+STEP 3 optimized     : eps = 0.001, threshold = 0.269
+STEP 4 test (2022)   : precision 84.4%, recall 80.9%, F1 0.83
